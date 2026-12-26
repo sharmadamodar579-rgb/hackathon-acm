@@ -1,5 +1,7 @@
 function normalizeApiBaseUrl(rawUrl) {
-  if (!rawUrl) return 'http://127.0.0.1:5000';
+  if (!rawUrl) {
+    return import.meta.env.DEV ? 'http://127.0.0.1:5000' : '';
+  }
   const trimmed = rawUrl.trim().replace(/\/+$/, '');
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
     return trimmed;
@@ -40,7 +42,8 @@ async function apiRequest(path, options = {}) {
 }
 
 export function getApiBaseUrl() {
-  return API_BASE_URL;
+  if (API_BASE_URL) return API_BASE_URL;
+  return typeof window !== 'undefined' ? window.location.origin : '';
 }
 
 export function checkHealth() {
