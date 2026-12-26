@@ -30,11 +30,12 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,webmanifest}'],
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            urlPattern: ({ url }) =>
+              url.pathname === '/api/trips' || url.pathname === '/api/loads',
             handler: 'NetworkFirst',
             options: {
               cacheName: 'rural-freight-api-cache',
-              networkTimeoutSeconds: 3,
+              networkTimeoutSeconds: 5,
             },
           },
         ],

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CORRIDOR_STOPS,
   VEHICLE_PRESETS,
@@ -32,11 +32,17 @@ function getInitialTripDraft() {
 
 export default function DriverView({
   lang,
+  authUser,
+  authVehicles,
   trips,
   loads,
   bookings,
+  cancelSuggestions,
   onPublishTrip,
   onUpdateBookingStatus,
+  onCancelBooking,
+  onBookSuggested,
+  onSubmitKyc,
 }) {
   const t = (key, vars) => translate(lang, key, vars);
   const [draft, setDraft] = useState(getInitialTripDraft);
@@ -47,6 +53,26 @@ export default function DriverView({
   const [otpInputs, setOtpInputs] = useState({});
   const [bookingErrors, setBookingErrors] = useState({});
   const [updatingBookingId, setUpdatingBookingId] = useState(null);
+
+  const [licenceNumber, setLicenceNumber] = useState('MP04-2021-009911');
+  const [vehicleRcNumber, setVehicleRcNumber] = useState('MP04-LA-4455');
+  const [kycBusy, setKycBusy] = useState(false);
+  const [kycFeedback, setKycFeedback] = useState(null);
+
+  const vehicleOptions = useMemo(() => {
+    const combined = [...VEHICLE_PRESETS];
+    (authVehicles || []).forEach((v) => {
+      if (!combined.some((item) => item.id === v.id)) {
+        combined.unshift({
+          id: v.id,
+          label: `${v.vehicle_type} (${v.max_weight_kg} kg / ${v.max_volume_m3} m³)`,
+          maxWeightKg: v.max_weight_kg,
+          maxVolumeM3: v.max_volume_m3,
+        });
+      }
+    });
+    return combined;
+  }, [authVehicles]);
 
   useEffect(() => {
     try {
@@ -62,12 +88,12 @@ export default function DriverView({
 
   const resetDraft = () => {
     const fresh = {
-      vehicleId: VEHICLE_PRESETS[0].id,
+      vehicleId: vehicleOptions[0]?.id || VEHICLE_PRESETS[0].id,
       originKey: 'bhopal',
       destKey: 'indore',
       departureTime: defaultDateTimeLocal(6),
-      freeWeightKg: String(VEHICLE_PRESETS[0].maxWeightKg),
-      freeVolumeM3: String(VEHICLE_PRESETS[0].maxVolumeM3),
+      freeWeightKg: String(vehicleOptions[0]?.maxWeightKg || VEHICLE_PRESETS[0].maxWeightKg),
+      freeVolumeM3: String(vehicleOptions[0]?.maxVolumeM3 || VEHICLE_PRESETS[0].maxVolumeM3),
       baseTripCost: '3200',
       isReturnTrip: false,
     };
@@ -81,7 +107,7 @@ export default function DriverView({
 
   const handleVehicleChange = (newId) => {
     const id = Number(newId);
-    const preset = VEHICLE_PRESETS.find((v) => v.id === id);
+    const preset = vehicleOptions.find((v) => v.id === id);
     setDraft((prev) => ({
       ...prev,
       vehicleId: id,
@@ -153,6 +179,23 @@ export default function DriverView({
     }
   };
 
+  const activeDriverId =
+    authUser && authUser.role === 'driver' ? authUser.id : 4;
+
+  const handleKycSubmit = async (e) => {
+    e.preventDefault();
+    setKycFeedback(null);
+    setKycBusy(true);
+    try {
+      await onSubmitKyc(activeDriverId, { licenceNumber, vehicleRcNumber });
+      setKycFeedback({ type: 'success', text: t('kycSuccessMsg') });
+    } catch (err) {
+      setKycFeedback({ type: 'error', text: err.message });
+    } finally {
+      setKycBusy(false);
+    }
+  };
+
   const handleStatusStep = async (bookingId, nextStatus) => {
     setBookingErrors((prev) => ({ ...prev, [bookingId]: '' }));
     setUpdatingBookingId(bookingId);
@@ -161,6 +204,18 @@ export default function DriverView({
         status: nextStatus,
         deliveryOtp: nextStatus === 'Delivered' ? otpInputs[bookingId] || '' : undefined,
       });
+    } catch (err) {
+      setBookingErrors((prev) => ({ ...prev, [bookingId]: err.message }));
+    } finally {
+      setUpdatingBookingId(null);
+    }
+  };
+
+  const handleCancel = async (bookingId) => {
+    setBookingErrors((prev) => ({ ...prev, [bookingId]: '' }));
+    setUpdatingBookingId(bookingId);
+    try {
+      await onCancelBooking(bookingId);
     } catch (err) {
       setBookingErrors((prev) => ({ ...prev, [bookingId]: err.message }));
     } finally {
@@ -179,6 +234,59 @@ export default function DriverView({
     <div className="view-stack">
       <section className="card">
         <div className="section-head">
+          <h2>{t('kycTitle')}</h2>
+          {authUser?.role === 'driver' && (
+            <span
+              className={`badge ${
+                authUser.is_verified ? 'badge-green' : 'badge-status-pending'
+              }`}
+            >
+              {authUser.is_verified
+                ? t('verifiedDriverBadge')
+                : t('unverifiedDriverBadge')}
+            </span>
+          )}
+        </div>
+
+        <form className="form-grid" onSubmit={handleKycSubmit}>
+          <label className="field">
+            <span>{t('kycLicenceLabel')}</span>
+            <input
+              type="text"
+              value={licenceNumber}
+              onChange={(e) => setLicenceNumber(e.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>{t('kycRcLabel')}</span>
+            <input
+              type="text"
+              value={vehicleRcNumber}
+              onChange={(e) => setVehicleRcNumber(e.target.value)}
+              required
+            />
+          </label>
+          <div className="field-full">
+            <button
+              type="submit"
+              className="btn btn-secondary btn-block"
+              disabled={kycBusy}
+            >
+              {kycBusy ? t('kycSubmitting') : t('kycSubmitBtn')}
+            </button>
+          </div>
+        </form>
+
+        {kycFeedback && (
+          <div className={`alert alert-${kycFeedback.type}`}>
+            {kycFeedback.text}
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="section-head">
           <h2>{t('publishTripTitle')}</h2>
           <div className="draft-actions">
             <span className="hint">{t('draftSaved')}</span>
@@ -195,7 +303,7 @@ export default function DriverView({
               value={draft.vehicleId}
               onChange={(e) => handleVehicleChange(e.target.value)}
             >
-              {VEHICLE_PRESETS.map((v) => (
+              {vehicleOptions.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.label}
                 </option>
@@ -302,6 +410,41 @@ export default function DriverView({
         )}
       </section>
 
+      {cancelSuggestions && cancelSuggestions.length > 0 && (
+        <section className="card">
+          <div className="section-head">
+            <h2>{t('rematchTitle')}</h2>
+          </div>
+          <div className="item-list">
+            {cancelSuggestions.map((item) => (
+              <div key={item.load.id} className="item-card compact">
+                <div className="item-top">
+                  <div>
+                    <strong>
+                      #{item.load.id} · {item.load.pickup_name} &rarr;{' '}
+                      {item.load.drop_name}
+                    </strong>
+                    <div className="muted">
+                      {t(`goods_${item.load.goods_type}`)} · {item.load.weight_kg} kg /{' '}
+                      {item.load.volume_m3} m³ · Est. ₹{item.estimated_cost_share}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() =>
+                      onBookSuggested({ tripId: item.trip_id, requestId: item.load.id })
+                    }
+                  >
+                    {t('bookSuggestedBtn')}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="card">
         <div className="section-head">
           <h2>{t('pooledBookingsTitle', { count: bookings.length })}</h2>
@@ -374,6 +517,17 @@ export default function DriverView({
                       </button>
                     )}
 
+                    {(b.status === 'booked' || b.status === 'picked_up') && (
+                      <button
+                        type="button"
+                        className="btn btn-danger"
+                        disabled={busy}
+                        onClick={() => handleCancel(b.id)}
+                      >
+                        {t('cancelBookingBtn')}
+                      </button>
+                    )}
+
                     {b.status === 'in_transit' && (
                       <div className="otp-row">
                         <input
@@ -403,6 +557,7 @@ export default function DriverView({
                     {b.status === 'delivered' && (
                       <span className="delivered-note">
                         {t('deliveryVerifiedNote')}
+                        {b.rating ? ` ★ ${b.rating.score}/5` : ''}
                       </span>
                     )}
                   </div>
@@ -438,9 +593,16 @@ export default function DriverView({
                   <strong>
                     Trip #{trip.id} · {trip.origin_name} &rarr; {trip.dest_name}
                   </strong>
-                  <div className="muted">
-                    {trip.vehicle_type} · {t('departsLabel')}{' '}
-                    {formatShortDateTime(trip.departure_time)}
+                  <div className="muted driver-meta-row">
+                    <span>
+                      {trip.vehicle_type} · {trip.driver_name} · {t('departsLabel')}{' '}
+                      {formatShortDateTime(trip.departure_time)}
+                    </span>
+                    {trip.driver_is_verified && (
+                      <span className="badge badge-green">
+                        {t('verifiedDriverBadge')}
+                      </span>
+                    )}
                   </div>
                 </div>
                 {trip.is_return_trip && (
@@ -449,7 +611,8 @@ export default function DriverView({
               </div>
               <div className="meta-grid">
                 <span>
-                  {t('remainingLabel')}: <strong>{formatMetric(trip.free_weight_kg)} kg</strong> /{' '}
+                  {t('remainingLabel')}:{' '}
+                  <strong>{formatMetric(trip.free_weight_kg)} kg</strong> /{' '}
                   <strong>{formatMetric(trip.free_volume_m3)} m³</strong>
                 </span>
                 <span>

@@ -109,3 +109,52 @@ export function updateBookingStatus(bookingId, { status, deliveryOtp }) {
     body: JSON.stringify(body),
   });
 }
+
+export function fetchBookings({ tripId, requestId, status } = {}) {
+  const params = new URLSearchParams();
+  if (tripId != null) params.set('trip_id', String(tripId));
+  if (requestId != null) params.set('request_id', String(requestId));
+  if (status) params.set('status', status);
+  const qs = params.toString();
+  return apiRequest(`/api/bookings${qs ? `?${qs}` : ''}`);
+}
+
+export function cancelBooking(bookingId) {
+  return apiRequest(`/api/bookings/${bookingId}/cancel`, {
+    method: 'POST',
+  });
+}
+
+export function rateBooking(bookingId, { score, comment, raterId }) {
+  const body = { score: Number(score) };
+  if (comment) body.comment = comment;
+  if (raterId != null) body.rater_id = Number(raterId);
+  return apiRequest(`/api/bookings/${bookingId}/rating`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function requestOtp({ phone }) {
+  return apiRequest('/api/auth/request-otp', {
+    method: 'POST',
+    body: JSON.stringify({ phone }),
+  });
+}
+
+export function verifyOtp({ phone, otp, role, name, language }) {
+  return apiRequest('/api/auth/verify-otp', {
+    method: 'POST',
+    body: JSON.stringify({ phone, otp, role, name, language }),
+  });
+}
+
+export function submitDriverKyc(driverId, { licenceNumber, vehicleRcNumber }) {
+  return apiRequest(`/api/drivers/${driverId}/kyc`, {
+    method: 'POST',
+    body: JSON.stringify({
+      licence_number: licenceNumber,
+      vehicle_rc_number: vehicleRcNumber,
+    }),
+  });
+}

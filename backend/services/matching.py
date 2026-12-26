@@ -368,6 +368,30 @@ def find_matches_for_request(
     return matches
 
 
+def suggest_loads_for_trip(
+    trip: Any,
+    vehicle: Any,
+    pending_requests: Iterable[Any],
+    driver_rating: float = DEFAULT_DRIVER_RATING,
+    **kwargs: Any,
+) -> list[MatchEvaluation]:
+    """Return pending loads compatible with a trip's remaining capacity, sorted by score."""
+    suggestions: list[MatchEvaluation] = []
+    for req in pending_requests:
+        evaluation = evaluate_match(
+            trip=trip,
+            vehicle=vehicle,
+            freight_request=req,
+            driver_rating=driver_rating,
+            **kwargs,
+        )
+        if evaluation.is_match:
+            suggestions.append(evaluation)
+
+    suggestions.sort(key=lambda item: item.score, reverse=True)
+    return suggestions
+
+
 def _build_pooled_route_waypoints(
     trip: Any, selected_requests: Sequence[Any]
 ) -> tuple[list[Coord], dict[int, int]]:

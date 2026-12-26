@@ -42,6 +42,25 @@ class User(Base):
     ratings_received: Mapped[list["Rating"]] = relationship(
         "Rating", foreign_keys="Rating.rated_user_id", back_populates="rated_user"
     )
+    kyc: Mapped["DriverKYC | None"] = relationship(
+        "DriverKYC", back_populates="driver", uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class DriverKYC(Base):
+    __tablename__ = "driver_kyc"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    licence_number: Mapped[str] = mapped_column(String(60), nullable=False)
+    vehicle_rc_number: Mapped[str] = mapped_column(String(60), nullable=False)
+    verified_at: Mapped[DateTime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+
+    driver: Mapped["User"] = relationship("User", back_populates="kyc")
 
 
 class Vehicle(Base):

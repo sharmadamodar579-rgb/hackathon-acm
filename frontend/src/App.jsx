@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  cancelBooking,
   checkHealth,
   createBooking,
   createLoad,
   createTrip,
+  fetchBookings,
   fetchLoadMatches,
   fetchLoads,
   fetchTrips,
+  rateBooking,
+  submitDriverKyc,
   updateBookingStatus,
 } from './api';
+import AuthBar from './components/AuthBar';
 import CorridorDashboard from './components/CorridorDashboard';
 import DriverView from './components/DriverView';
 import FarmerView from './components/FarmerView';
@@ -18,6 +23,7 @@ import { translate } from './i18n';
 const BOOKINGS_STORAGE_KEY = 'rural_freight_bookings_v1';
 const LANG_STORAGE_KEY = 'rural_freight_lang_v1';
 const CACHED_DATA_KEY = 'rural_freight_cached_data_v1';
+const AUTH_STORAGE_KEY = 'rural_freight_auth_v1';
 
 function loadStoredJson(key, fallback) {
   try {
@@ -39,13 +45,23 @@ export default function App() {
   });
   const t = (key, vars) => translate(lang, key, vars);
 
+  const [authState, setAuthState] = useState(() =>
+    loadStoredJson(AUTH_STORAGE_KEY, { user: null, vehicles: [] })
+  );
+  const authUser = authState?.user || null;
+  const authVehicles = authState?.vehicles || [];
+
   const [activeTab, setActiveTab] = useState('farmer');
   const [smsDrawerOpen, setSmsDrawerOpen] = useState(false);
   const [apiStatus, setApiStatus] = useState('checking');
   const [globalError, setGlobalError] = useState('');
 
-  const [trips, setTrips] = useState(() => loadStoredJson(CACHED_DATA_KEY, { trips: [] }).trips || []);
-  const [loads, setLoads] = useState(() => loadStoredJson(CACHED_DATA_KEY, { loads: [] }).loads || []);
+  const [trips, setTrips] = useState(
+    () => loadStoredJson(CACHED_DATA_KEY, { trips: [] }).trips || []
+  );
+  const [loads, setLoads] = useState(
+    () => loadStoredJson(CACHED_DATA_KEY, { loads: [] }).loads || []
+  );
   const [bookings, setBookings] = useState(() => {
     const parsed = loadStoredJson(BOOKINGS_STORAGE_KEY, []);
     return Array.isArray(parsed) ? parsed : [];
@@ -54,6 +70,7 @@ export default function App() {
   const [selectedLoadId, setSelectedLoadId] = useState(null);
   const [matchesData, setMatchesData] = useState(null);
   const [loadingMatches, setLoadingMatches] = useState(false);
+  const [cancelSuggestions, setCancelSuggestions] = useState([]);
 
   useEffect(() => {
     try {
@@ -71,25 +88,29 @@ export default function App() {
     }
   }, [bookings]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authState));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [authState]);
+
   const refreshData = useCallback(async () => {
     try {
-      const [health, tripsRes, loadsRes] = await Promise.all([
+      const [health, tripsRes, loadsRes, bookingsRes] = await Promise.all([
         checkHealth(),
         fetchTrips({ status: 'active' }),
         fetchLoads(),
+        fetchBookings(),
       ]);
       const nextTrips = tripsRes?.trips || [];
       const nextLoads = loadsRes?.loads || [];
+      const nextBookings = bookingsRes?.bookings || [];
       setApiStatus(health?.status === 'ok' ? 'online' : 'error');
       setTrips(nextTrips);
       setLoads(nextLoads);
-      setBookings((prev) => {
-        const loadMap = new Map(nextLoads.map((l) => [l.id, l]));
-        return prev.filter((b) => {
-          const matchingLoad = loadMap.get(b.request_id);
-          return matchingLoad && matchingLoad.status !== 'pending';
-        });
-      });
+      setBookings(nextBookings);
       setGlobalError('');
       try {
         localStorage.setItem(
@@ -108,6 +129,35 @@ export default function App() {
   useEffect(() => {
     refreshData();
   }, [refreshData]);
+
+  const handleAuthSuccess = (user, vehicles) => {
+    setAuthState({ user, vehicles: vehicles || [] });
+    if (user?.role === 'driver') {
+      setActiveTab('driver');
+    } else {
+      setActiveTab('farmer');
+    }
+  };
+
+  const handleLogout = () => {
+    setAuthState({ user: null, vehicles: [] });
+  };
+
+  const handleSubmitKyc = async (driverId, { licenceNumber, vehicleRcNumber }) => {
+    const res = await submitDriverKyc(driverId, {
+      licenceNumber,
+      vehicleRcNumber,
+    });
+    if (authUser && authUser.id === driverId) {
+      setAuthState((prev) => ({ ...prev, user: res.user }));
+    }
+    await refreshData();
+    if (selectedLoadId != null) {
+      const updatedMatches = await fetchLoadMatches(selectedLoadId);
+      setMatchesData(updatedMatches);
+    }
+    return res;
+  };
 
   const handleCreateLoad = async (payload) => {
     const created = await createLoad(payload);
@@ -129,12 +179,9 @@ export default function App() {
 
   const handleBookMatch = async ({ tripId, requestId }) => {
     const result = await createBooking({ tripId, requestId });
-    setBookings((prev) => [
-      result.booking,
-      ...prev.filter((b) => b.id !== result.booking.id),
-    ]);
     setMatchesData(null);
     setSelectedLoadId(null);
+    setCancelSuggestions([]);
     await refreshData();
     return result;
   };
@@ -147,10 +194,24 @@ export default function App() {
 
   const handleUpdateBookingStatus = async (bookingId, { status, deliveryOtp }) => {
     const res = await updateBookingStatus(bookingId, { status, deliveryOtp });
-    setBookings((prev) =>
-      prev.map((b) => (b.id === bookingId ? { ...b, ...res.booking } : b))
-    );
     await refreshData();
+    return res;
+  };
+
+  const handleCancelBooking = async (bookingId) => {
+    const res = await cancelBooking(bookingId);
+    setCancelSuggestions(res.suggested_loads || []);
+    await refreshData();
+    return res;
+  };
+
+  const handleRateBooking = async (bookingId, { score, comment, raterId }) => {
+    const res = await rateBooking(bookingId, { score, comment, raterId });
+    await refreshData();
+    if (selectedLoadId != null) {
+      const updatedMatches = await fetchLoadMatches(selectedLoadId);
+      setMatchesData(updatedMatches);
+    }
     return res;
   };
 
@@ -232,6 +293,13 @@ export default function App() {
       </header>
 
       <main className="main-content">
+        <AuthBar
+          lang={lang}
+          authUser={authUser}
+          onAuthSuccess={handleAuthSuccess}
+          onLogout={handleLogout}
+        />
+
         {apiStatus === 'offline' && (
           <div className="alert alert-warn">{t('offlineBanner')}</div>
         )}
@@ -244,25 +312,35 @@ export default function App() {
         {activeTab === 'farmer' && (
           <FarmerView
             lang={lang}
+            authUser={authUser}
             loads={loads}
             bookings={bookings}
             selectedLoadId={selectedLoadId}
             matchesData={matchesData}
             loadingMatches={loadingMatches}
+            cancelSuggestions={cancelSuggestions}
             onCreateLoad={handleCreateLoad}
             onFindMatches={handleFindMatches}
             onBookMatch={handleBookMatch}
+            onCancelBooking={handleCancelBooking}
+            onRateBooking={handleRateBooking}
           />
         )}
 
         {activeTab === 'driver' && (
           <DriverView
             lang={lang}
+            authUser={authUser}
+            authVehicles={authVehicles}
             trips={trips}
             loads={loads}
             bookings={bookings}
+            cancelSuggestions={cancelSuggestions}
             onPublishTrip={handlePublishTrip}
             onUpdateBookingStatus={handleUpdateBookingStatus}
+            onCancelBooking={handleCancelBooking}
+            onBookSuggested={handleBookMatch}
+            onSubmitKyc={handleSubmitKyc}
           />
         )}
 

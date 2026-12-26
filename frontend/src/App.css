@@ -417,6 +417,130 @@ body {
   color: #166534;
 }
 
+.badge-status-cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.btn-danger {
+  background: #b91c1c;
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.btn-sm {
+  min-height: 32px;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.auth-strip {
+  background: #ffffff;
+  border: 1px solid #d9e2dd;
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.9rem;
+}
+
+.auth-strip-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.auth-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.auth-strip-actions,
+.auth-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.auth-drawer-card {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e3ebe6;
+}
+
+.driver-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rating-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid #e3ebe6;
+}
+
+.rating-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #243830;
+}
+
+.star-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.star-btn {
+  border: 1px solid #c5d6cc;
+  background: #f3f6f4;
+  color: #364941;
+  border-radius: 6px;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.star-active {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.rating-submit-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.rating-submit-row input {
+  flex: 1;
+  min-height: 36px;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #c3d1ca;
+  border-radius: 6px;
+  font-size: 0.88rem;
+}
+
+.rated-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+}
+
 .otp-code {
   background: #fef3c7;
   color: #92400e;

@@ -32,20 +32,27 @@ function getInitialLoadDraft() {
 
 export default function FarmerView({
   lang,
+  authUser,
   loads,
   bookings,
   selectedLoadId,
   matchesData,
   loadingMatches,
+  cancelSuggestions,
   onCreateLoad,
   onFindMatches,
   onBookMatch,
+  onCancelBooking,
+  onRateBooking,
 }) {
   const t = (key, vars) => translate(lang, key, vars);
   const [draft, setDraft] = useState(getInitialLoadDraft);
 
   const [submitting, setSubmitting] = useState(false);
   const [bookingTripId, setBookingTripId] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
+  const [ratingInputs, setRatingInputs] = useState({});
+  const [ratingBusyId, setRatingBusyId] = useState(null);
   const [feedback, setFeedback] = useState(null);
 
   useEffect(() => {
@@ -55,6 +62,9 @@ export default function FarmerView({
       // Ignore storage errors
     }
   }, [draft]);
+
+  const effectiveCustomerId =
+    authUser && authUser.role !== 'driver' ? authUser.id : Number(draft.customerId);
 
   const updateDraft = (field, value) => {
     setDraft((prev) => ({ ...prev, [field]: value }));
@@ -93,7 +103,7 @@ export default function FarmerView({
     setSubmitting(true);
     try {
       const created = await onCreateLoad({
-        customer_id: Number(draft.customerId),
+        customer_id: effectiveCustomerId,
         pickup_name: pickup.name,
         pickup_lat: pickup.lat,
         pickup_lng: pickup.lng,
@@ -142,6 +152,50 @@ export default function FarmerView({
     }
   };
 
+  const handleCancel = async (bookingId) => {
+    setFeedback(null);
+    setCancellingId(bookingId);
+    try {
+      const res = await onCancelBooking(bookingId);
+      setFeedback({
+        type: 'success',
+        text: t('cancelledMsg', {
+          id: bookingId,
+          tripId: res.trip_remaining.trip_id,
+          weight: formatMetric(res.trip_remaining.free_weight_kg),
+          volume: formatMetric(res.trip_remaining.free_volume_m3),
+        }),
+      });
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.message });
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const handleRateSubmit = async (bookingId) => {
+    const entry = ratingInputs[bookingId] || { score: 5, comment: '' };
+    setFeedback(null);
+    setRatingBusyId(bookingId);
+    try {
+      const res = await onRateBooking(bookingId, {
+        score: entry.score || 5,
+        comment: entry.comment || '',
+        raterId: effectiveCustomerId,
+      });
+      setFeedback({
+        type: 'success',
+        text: t('ratingSavedMsg', {
+          avg: res.driver_rating.average_score,
+        }),
+      });
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.message });
+    } finally {
+      setRatingBusyId(null);
+    }
+  };
+
   const matches = matchesData?.matches || [];
 
   return (
@@ -151,30 +205,28 @@ export default function FarmerView({
           <h2>{t('postFreightLoad')}</h2>
           <div className="draft-actions">
             <span className="hint">{t('draftSaved')}</span>
-            <button
-              type="button"
-              className="btn-link"
-              onClick={resetDraft}
-            >
+            <button type="button" className="btn-link" onClick={resetDraft}>
               {t('resetDraft')}
             </button>
           </div>
         </div>
 
         <form className="form-grid" onSubmit={handleSubmit}>
-          <label className="field field-full">
-            <span>{t('customerLabel')}</span>
-            <select
-              value={draft.customerId}
-              onChange={(e) => updateDraft('customerId', Number(e.target.value))}
-            >
-              {CUSTOMER_PRESETS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!(authUser && authUser.role !== 'driver') && (
+            <label className="field field-full">
+              <span>{t('customerLabel')}</span>
+              <select
+                value={draft.customerId}
+                onChange={(e) => updateDraft('customerId', Number(e.target.value))}
+              >
+                {CUSTOMER_PRESETS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <label className="field">
             <span>{t('pickupHub')}</span>
@@ -268,6 +320,39 @@ export default function FarmerView({
         )}
       </section>
 
+      {cancelSuggestions && cancelSuggestions.length > 0 && (
+        <section className="card">
+          <div className="section-head">
+            <h2>{t('rematchTitle')}</h2>
+          </div>
+          <div className="item-list">
+            {cancelSuggestions.map((item) => (
+              <div key={item.load.id} className="item-card compact">
+                <div className="item-top">
+                  <div>
+                    <strong>
+                      #{item.load.id} · {item.load.pickup_name} &rarr;{' '}
+                      {item.load.drop_name}
+                    </strong>
+                    <div className="muted">
+                      {t(`goods_${item.load.goods_type}`)} · {item.load.weight_kg} kg /{' '}
+                      {item.load.volume_m3} m³ · Est. ₹{item.estimated_cost_share}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => handleBook(item.trip_id, item.load.id)}
+                  >
+                    {t('bookSuggestedBtn')}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {selectedLoadId != null && (
         <section className="card">
           <div className="section-head">
@@ -292,9 +377,16 @@ export default function FarmerView({
                   <div className="item-top">
                     <div>
                       <strong>{trip.vehicle_type || `Trip #${trip.id}`}</strong>
-                      <div className="muted">
-                        {t('driverLabel')}: {trip.driver_name || `#${trip.driver_id}`} ·{' '}
-                        {t('ratingLabel')} {match.driver_rating}/5
+                      <div className="muted driver-meta-row">
+                        <span>
+                          {t('driverLabel')}: {trip.driver_name || `#${trip.driver_id}`} ·{' '}
+                          {t('ratingLabel')} {match.driver_rating}/5
+                        </span>
+                        {trip.driver_is_verified && (
+                          <span className="badge badge-green">
+                            {t('verifiedDriverBadge')}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <span className="badge badge-green">
@@ -361,33 +453,109 @@ export default function FarmerView({
             <span className="hint">{t('bookedCount', { count: bookings.length })}</span>
           </div>
           <div className="item-list">
-            {bookings.map((b) => (
-              <div key={b.id} className="item-card compact">
-                <div className="item-top">
-                  <strong>
-                    #{b.id} · {t('loadLabel')} #{b.request_id} &rarr; Trip #{b.trip_id}
-                  </strong>
-                  <span className={`badge badge-status-${b.status}`}>
-                    {t(`status_${b.status}`)}
-                  </span>
-                </div>
-                <div className="meta-grid">
-                  <span>
-                    {t('allocatedLabel')}: {b.allocated_weight_kg} kg /{' '}
-                    {b.allocated_volume_m3} m³
-                  </span>
-                  <span>
-                    {t('costShareLabel')}: ₹{b.cost_share}
-                  </span>
-                  {b.delivery_otp && (
-                    <span>
-                      {t('deliveryOtpLabel')}:{' '}
-                      <code className="otp-code">{b.delivery_otp}</code>
+            {bookings.map((b) => {
+              const currentRating = ratingInputs[b.id] || { score: 5, comment: '' };
+              const canCancel = b.status === 'booked' || b.status === 'picked_up';
+              return (
+                <div key={b.id} className="item-card compact">
+                  <div className="item-top">
+                    <strong>
+                      #{b.id} · {t('loadLabel')} #{b.request_id} &rarr; Trip #{b.trip_id}
+                    </strong>
+                    <span className={`badge badge-status-${b.status}`}>
+                      {t(`status_${b.status}`)}
                     </span>
+                  </div>
+                  <div className="meta-grid">
+                    <span>
+                      {t('allocatedLabel')}: {b.allocated_weight_kg} kg /{' '}
+                      {b.allocated_volume_m3} m³
+                    </span>
+                    <span>
+                      {t('costShareLabel')}: ₹{b.cost_share}
+                    </span>
+                    {b.delivery_otp && b.status !== 'cancelled' && (
+                      <span>
+                        {t('deliveryOtpLabel')}:{' '}
+                        <code className="otp-code">{b.delivery_otp}</code>
+                      </span>
+                    )}
+                  </div>
+
+                  {canCancel && (
+                    <div className="card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        disabled={cancellingId === b.id}
+                        onClick={() => handleCancel(b.id)}
+                      >
+                        {cancellingId === b.id
+                          ? t('cancellingBooking')
+                          : t('cancelBookingBtn')}
+                      </button>
+                    </div>
+                  )}
+
+                  {b.status === 'delivered' && b.rating && (
+                    <div className="rated-summary">
+                      <span className="badge badge-green">
+                        ★ {t('ratedBadge', { score: b.rating.score })}
+                      </span>
+                      {b.rating.comment && (
+                        <span className="muted">“{b.rating.comment}”</span>
+                      )}
+                    </div>
+                  )}
+
+                  {b.status === 'delivered' && !b.rating && (
+                    <div className="rating-box">
+                      <span className="rating-label">{t('rateDriverTitle')}</span>
+                      <div className="star-row">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            className={`star-btn ${
+                              currentRating.score >= star ? 'star-active' : ''
+                            }`}
+                            onClick={() =>
+                              setRatingInputs((prev) => ({
+                                ...prev,
+                                [b.id]: { ...currentRating, score: star },
+                              }))
+                            }
+                          >
+                            ★ {star}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="rating-submit-row">
+                        <input
+                          type="text"
+                          placeholder={t('ratingCommentPlaceholder')}
+                          value={currentRating.comment}
+                          onChange={(e) =>
+                            setRatingInputs((prev) => ({
+                              ...prev,
+                              [b.id]: { ...currentRating, comment: e.target.value },
+                            }))
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={ratingBusyId === b.id}
+                          onClick={() => handleRateSubmit(b.id)}
+                        >
+                          {t('submitRatingBtn')}
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

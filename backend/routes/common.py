@@ -51,6 +51,7 @@ def serialize_trip(trip) -> dict[str, Any]:
         "allowed_goods_types": vehicle.allowed_goods_types if vehicle else [],
         "driver_id": driver.id if driver else (vehicle.driver_id if vehicle else None),
         "driver_name": driver.name if driver else None,
+        "driver_is_verified": bool(driver.is_verified) if driver else False,
         "origin_name": trip.origin_name,
         "origin_lat": trip.origin_lat,
         "origin_lng": trip.origin_lng,
@@ -87,6 +88,8 @@ def serialize_load(load) -> dict[str, Any]:
 
 
 def serialize_booking(booking, include_otp: bool = True) -> dict[str, Any]:
+    ratings = getattr(booking, "ratings", None) or []
+    latest_rating = ratings[0] if ratings else None
     data = {
         "id": booking.id,
         "trip_id": booking.trip_id,
@@ -95,7 +98,37 @@ def serialize_booking(booking, include_otp: bool = True) -> dict[str, Any]:
         "allocated_volume_m3": booking.allocated_volume_m3,
         "cost_share": booking.cost_share,
         "status": booking.status,
+        "rating": (
+            {
+                "id": latest_rating.id,
+                "score": latest_rating.score,
+                "comment": latest_rating.comment,
+            }
+            if latest_rating is not None
+            else None
+        ),
     }
     if include_otp:
         data["delivery_otp"] = booking.delivery_otp
     return data
+
+
+def serialize_user(user) -> dict[str, Any]:
+    kyc = getattr(user, "kyc", None)
+    return {
+        "id": user.id,
+        "name": user.name,
+        "phone": user.phone,
+        "role": user.role,
+        "language": user.language,
+        "is_verified": bool(user.is_verified),
+        "kyc": (
+            {
+                "licence_number": kyc.licence_number,
+                "vehicle_rc_number": kyc.vehicle_rc_number,
+                "verified_at": kyc.verified_at.isoformat() if kyc.verified_at else None,
+            }
+            if kyc is not None
+            else None
+        ),
+    }
