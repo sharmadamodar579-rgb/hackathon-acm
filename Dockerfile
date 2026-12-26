@@ -21,4 +21,4 @@ COPY --from=frontend-builder /frontend/dist ./frontend/dist
 
 WORKDIR /app/backend
 EXPOSE 5000
-CMD ["sh", "-c", "gunicorn app:app --bind 0.0.0.0:${PORT:-5000} --workers 1 --threads 4"]
+CMD ["sh", "-c", "gunicorn app:app --bind 0.0.0.0:${PORT:-5000} --workers 1 --threads 4 --timeout 60"]

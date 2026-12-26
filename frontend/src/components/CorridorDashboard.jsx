@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import { CORRIDOR_STOPS, formatMetric, formatShortDateTime } from '../corridorPresets';
 import { translate } from '../i18n';
 
-export default function CorridorDashboard({ lang, trips, loads }) {
+export default function CorridorDashboard({ lang, initialLoading, trips, loads }) {
   const t = (key, vars) => translate(lang, key, vars);
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -205,59 +205,71 @@ export default function CorridorDashboard({ lang, trips, loads }) {
         <div className="section-head">
           <h2>{t('activeCorridorTrips', { count: trips.length })}</h2>
         </div>
-        <div className="item-list">
-          {trips.map((trip) => (
-            <div key={trip.id} className="item-card compact">
-              <div className="item-top">
-                <strong>
-                  Trip #{trip.id} · {trip.origin_name} &rarr; {trip.dest_name}
-                </strong>
-                {trip.is_return_trip ? (
-                  <span className="badge badge-teal">{t('badgeReturn')}</span>
-                ) : (
-                  <span className="badge badge-green">{t('badgeActive')}</span>
-                )}
+        {initialLoading && trips.length === 0 ? (
+          <p className="loading-state">{t('loadingData')}</p>
+        ) : trips.length === 0 ? (
+          <p className="empty-state">{t('noTripsYet')}</p>
+        ) : (
+          <div className="item-list">
+            {trips.map((trip) => (
+              <div key={trip.id} className="item-card compact">
+                <div className="item-top">
+                  <strong>
+                    Trip #{trip.id} · {trip.origin_name} &rarr; {trip.dest_name}
+                  </strong>
+                  {trip.is_return_trip ? (
+                    <span className="badge badge-teal">{t('badgeReturn')}</span>
+                  ) : (
+                    <span className="badge badge-green">{t('badgeActive')}</span>
+                  )}
+                </div>
+                <div className="meta-grid">
+                  <span>{trip.vehicle_type}</span>
+                  <span>
+                    {t('freeCapLabel')}: {formatMetric(trip.free_weight_kg)} kg / {formatMetric(trip.free_volume_m3)} m³
+                  </span>
+                  <span>
+                    {t('departsLabel')}: {formatShortDateTime(trip.departure_time)}
+                  </span>
+                </div>
               </div>
-              <div className="meta-grid">
-                <span>{trip.vehicle_type}</span>
-                <span>
-                  {t('freeCapLabel')}: {formatMetric(trip.free_weight_kg)} kg / {formatMetric(trip.free_volume_m3)} m³
-                </span>
-                <span>
-                  {t('departsLabel')}: {formatShortDateTime(trip.departure_time)}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="card">
         <div className="section-head">
           <h2>{t('corridorLoads', { count: loads.length })}</h2>
         </div>
-        <div className="item-list">
-          {loads.map((load) => (
-            <div key={load.id} className="item-card compact">
-              <div className="item-top">
-                <strong>
-                  #{load.id} · {load.pickup_name} &rarr; {load.drop_name}
-                </strong>
-                <span className={`badge badge-status-${load.status}`}>
-                  {t(`status_${load.status}`)}
-                </span>
+        {initialLoading && loads.length === 0 ? (
+          <p className="loading-state">{t('loadingData')}</p>
+        ) : loads.length === 0 ? (
+          <p className="empty-state">{t('noLoadsYet')}</p>
+        ) : (
+          <div className="item-list">
+            {loads.map((load) => (
+              <div key={load.id} className="item-card compact">
+                <div className="item-top">
+                  <strong>
+                    #{load.id} · {load.pickup_name} &rarr; {load.drop_name}
+                  </strong>
+                  <span className={`badge badge-status-${load.status}`}>
+                    {t(`status_${load.status}`)}
+                  </span>
+                </div>
+                <div className="meta-grid">
+                  <span>
+                    {t(`goods_${load.goods_type}`)} ({load.weight_kg} kg / {load.volume_m3} m³)
+                  </span>
+                  <span>
+                    {t('dueLabel')}: {formatShortDateTime(load.deadline)}
+                  </span>
+                </div>
               </div>
-              <div className="meta-grid">
-                <span>
-                  {t(`goods_${load.goods_type}`)} ({load.weight_kg} kg / {load.volume_m3} m³)
-                </span>
-                <span>
-                  {t('dueLabel')}: {formatShortDateTime(load.deadline)}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

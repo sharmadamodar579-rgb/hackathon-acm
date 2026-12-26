@@ -4,9 +4,19 @@ export const TRANSLATIONS = {
     appTitle: 'Rural Freight Pooling',
     apiOnline: 'API: online',
     apiChecking: 'API: checking',
+    apiWaking: 'API: waking...',
     apiOffline: 'API: offline',
     apiError: 'API: error',
     sync: 'Sync',
+    loadDemoBtn: 'Load Demo Scenario',
+    loadingDemoBtn: 'Loading Demo...',
+    demoLoadedToast:
+      'Demo scenario ready! Review ranked Bhopal–Indore matches and tap Book Now.',
+    wakingBackendBanner:
+      'Waking up backend server (free-tier cold start can take 20–30s)...',
+    loadingData: 'Loading corridor trips & loads...',
+    noTripsYet: 'No active trips published yet.',
+    metricsLoading: 'Calculating live impact metrics...',
     smsVoiceBtn: 'SMS / Voice',
     offlineBanner: 'Offline mode: showing cached corridor data. Form drafts are saved locally.',
     backendIssue: 'Backend connection issue',
@@ -14,6 +24,7 @@ export const TRANSLATIONS = {
     tabFarmer: 'Farmer / Business',
     tabDriver: 'Driver',
     tabDashboard: 'Corridor Map',
+    tabMetrics: 'Impact & Metrics',
 
     // Farmer View
     postFreightLoad: 'Post Freight Load',
@@ -45,8 +56,8 @@ export const TRANSLATIONS = {
     etaLabel: 'ETA',
     freeCapLabel: 'Free Cap',
     sourceLabel: 'Source',
-    shareLabel: 'Share ({dim}-based): ₹{base} + Detour ₹{detour}',
-    estCostLabel: 'Est. Cost: ₹{cost}',
+    shareLabel: 'Base Rs. {base} + Detour Rs. {detour} ({dim}-based)',
+    estCostLabel: 'Est. Cost: Rs. {cost}',
     bookingProgress: 'Booking...',
     bookNow: 'Book Now',
     myBookingsTitle: 'My Bookings & Delivery OTPs',
@@ -164,6 +175,25 @@ export const TRANSLATIONS = {
     ratingSavedMsg: 'Rating saved! Driver avg is now {avg}/5.',
     ratedBadge: 'Rated {score}/5',
 
+    // Step 8: Impact & Metrics
+    metricsTitle: 'Live Impact & Success Metrics',
+    metricsSubtitle: 'Calculated live from active corridor trips and bookings',
+    kpiCapacityTitle: 'Avg Vehicle Capacity Utilization',
+    kpiCapacitySub: 'vs {baseline}% solo baseline · {pooled}/{total} pooled trips',
+    kpiCostSavedTitle: 'Total Customer Cost Saved',
+    kpiCostSavedSub: '{pct}% savings across {count} consolidated bookings',
+    kpiReturnTitle: 'Return-Trip Utilization',
+    kpiReturnSub: '{loaded}/{total} return trips carrying loads',
+    kpiCo2Title: 'Estimated Fuel / CO₂ Saved',
+    kpiCo2Sub: '{fuel} L diesel saved over {km} km consolidated',
+    chartTitle: 'Solo Truck vs. Pooled Cost Comparison',
+    soloTruckBar: 'Solo Truck Hire Cost',
+    pooledCostBar: 'Pooled Shared Cost',
+    netSavingsLabel: 'Net Savings: Rs. {saved}',
+    perTripChartTitle: 'Per-Trip Cost Breakdown',
+    noPooledTripsChartHint:
+      'No pooled bookings recorded yet. Book loads on trips in Farmer / Business view to see live Solo vs. Pooled savings.',
+
     // SMS / Voice Drawer
     smsDrawerTitle: 'SMS & Voice Booking (Feature Phone / Offline)',
     smsDrawerDesc:
@@ -194,9 +224,19 @@ export const TRANSLATIONS = {
     appTitle: 'ग्रामीण माल पूलिंग',
     apiOnline: 'API: चालू',
     apiChecking: 'API: जांच जारी',
+    apiWaking: 'API: शुरू हो रहा है...',
     apiOffline: 'API: ऑफ़लाइन',
     apiError: 'API: त्रुटि',
     sync: 'रिफ्रेश',
+    loadDemoBtn: 'डेमो परिदृश्य लोड करें',
+    loadingDemoBtn: 'डेमो लोड हो रहा है...',
+    demoLoadedToast:
+      'डेमो तैयार! भोपाल–इंदौर वाहन देखें और अभी बुक करें दबाएँ।',
+    wakingBackendBanner:
+      'सर्वर शुरू हो रहा है (फ्री टियर पर 20–30 सेकंड लग सकते हैं)...',
+    loadingData: 'कॉरिडोर ट्रिप्स और लोड्स लोड हो रहे हैं...',
+    noTripsYet: 'अभी कोई सक्रिय ट्रिप उपलब्ध नहीं है।',
+    metricsLoading: 'लाइव प्रभाव आंकड़े लोड हो रहे हैं...',
     smsVoiceBtn: 'SMS / आवाज़',
     offlineBanner: 'ऑफ़लाइन मोड: सेव डेटा दिख रहा है। फॉर्म ड्राफ्ट लोकल में सुरक्षित हैं।',
     backendIssue: 'बैकएंड कनेक्शन समस्या',
@@ -204,6 +244,7 @@ export const TRANSLATIONS = {
     tabFarmer: 'किसान / व्यापारी',
     tabDriver: 'ड्राइवर',
     tabDashboard: 'कॉरिडोर मैप',
+    tabMetrics: 'प्रभाव और आंकड़े',
 
     // Farmer View
     postFreightLoad: 'माल लोड पोस्ट करें',
@@ -235,8 +276,8 @@ export const TRANSLATIONS = {
     etaLabel: 'अनुमानित पहुँच',
     freeCapLabel: 'खाली क्षमता',
     sourceLabel: 'दूरी स्रोत',
-    shareLabel: 'किराया हिस्सा ({dim}): ₹{base} + डायवर्जन ₹{detour}',
-    estCostLabel: 'अनुमानित किराया: ₹{cost}',
+    shareLabel: 'मूल किराया Rs. {base} + डायवर्जन Rs. {detour} ({dim})',
+    estCostLabel: 'अनुमानित किराया: Rs. {cost}',
     bookingProgress: 'बुकिंग जारी...',
     bookNow: 'अभी बुक करें',
     myBookingsTitle: 'मेरी बुकिंग और डिलीवरी OTP',
@@ -353,6 +394,25 @@ export const TRANSLATIONS = {
     submitRatingBtn: 'रेटिंग भेजें',
     ratingSavedMsg: 'रेटिंग सेव! ड्राइवर औसत अब {avg}/5 है।',
     ratedBadge: 'रेटिंग {score}/5',
+
+    // Step 8: Impact & Metrics
+    metricsTitle: 'लाइव प्रभाव और सफलता आंकड़े',
+    metricsSubtitle: 'सक्रिय कॉरिडोर ट्रिप्स और बुकिंग से लाइव गणना',
+    kpiCapacityTitle: 'औसत वाहन क्षमता उपयोग',
+    kpiCapacitySub: '{baseline}% बेसलाइन की तुलना में · {pooled}/{total} पूल्ड ट्रिप्स',
+    kpiCostSavedTitle: 'ग्राहकों की कुल बचत',
+    kpiCostSavedSub: '{count} पूल्ड बुकिंग पर {pct}% बचत',
+    kpiReturnTitle: 'वापसी ट्रिप उपयोग',
+    kpiReturnSub: '{loaded}/{total} वापसी ट्रिप्स में माल लदा है',
+    kpiCo2Title: 'अनुमानित ईंधन / CO₂ बचत',
+    kpiCo2Sub: '{km} किमी समेकन पर {fuel} ली. डीजल बचत',
+    chartTitle: 'सोलो ट्रक बनाम पूल्ड लागत तुलना',
+    soloTruckBar: 'अलग (सोलो) ट्रक लागत',
+    pooledCostBar: 'पूल्ड साझा लागत',
+    netSavingsLabel: 'कुल बचत: Rs. {saved}',
+    perTripChartTitle: 'प्रति-ट्रिप लागत तुलना',
+    noPooledTripsChartHint:
+      'अभी कोई पूल्ड बुकिंग नहीं है। लाइव सोलो बनाम पूल्ड बचत देखने के लिए किसान / व्यापारी टैब से लोड बुक करें।',
 
     // SMS / Voice Drawer
     smsDrawerTitle: 'SMS और आवाज़ से बुकिंग (बिना स्मार्टफोन / ऑफ़लाइन)',

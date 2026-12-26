@@ -33,6 +33,7 @@ function getInitialLoadDraft() {
 export default function FarmerView({
   lang,
   authUser,
+  initialLoading,
   loads,
   bookings,
   selectedLoadId,
@@ -362,10 +363,14 @@ export default function FarmerView({
             )}
           </div>
 
-          {!loadingMatches && matches.length === 0 && (
-            <p className="empty-state">
-              {t('noMatchesFound', { id: selectedLoadId })}
-            </p>
+          {loadingMatches ? (
+            <p className="loading-state">{t('matchingInProgress')}</p>
+          ) : (
+            matches.length === 0 && (
+              <p className="empty-state">
+                {t('noMatchesFound', { id: selectedLoadId })}
+              </p>
+            )
           )}
 
           <div className="item-list">
@@ -566,7 +571,9 @@ export default function FarmerView({
           <span className="hint">{t('tapFindMatchesHint')}</span>
         </div>
 
-        {loads.length === 0 ? (
+        {initialLoading && loads.length === 0 ? (
+          <p className="loading-state">{t('loadingData')}</p>
+        ) : loads.length === 0 ? (
           <p className="empty-state">{t('noLoadsYet')}</p>
         ) : (
           <div className="item-list">

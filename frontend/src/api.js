@@ -12,13 +12,28 @@ function normalizeApiBaseUrl(rawUrl) {
 const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_URL);
 
 async function apiRequest(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
+  const timeoutMs = options.timeoutMs ?? 35000;
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+      ...options,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error('Server took too long to respond (Render may still be waking up). Please try again.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timerId);
+  }
 
   const text = await response.text();
   let data = null;
@@ -157,4 +172,8 @@ export function submitDriverKyc(driverId, { licenceNumber, vehicleRcNumber }) {
       vehicle_rc_number: vehicleRcNumber,
     }),
   });
+}
+
+export function fetchMetrics() {
+  return apiRequest('/api/metrics');
 }

@@ -34,6 +34,7 @@ export default function DriverView({
   lang,
   authUser,
   authVehicles,
+  initialLoading,
   trips,
   loads,
   bookings,
@@ -585,43 +586,49 @@ export default function DriverView({
           </label>
         </div>
 
-        <div className="item-list">
-          {visibleTrips.map((trip) => (
-            <div key={trip.id} className="item-card compact">
-              <div className="item-top">
-                <div>
-                  <strong>
-                    Trip #{trip.id} · {trip.origin_name} &rarr; {trip.dest_name}
-                  </strong>
-                  <div className="muted driver-meta-row">
-                    <span>
-                      {trip.vehicle_type} · {trip.driver_name} · {t('departsLabel')}{' '}
-                      {formatShortDateTime(trip.departure_time)}
-                    </span>
-                    {trip.driver_is_verified && (
-                      <span className="badge badge-green">
-                        {t('verifiedDriverBadge')}
+        {initialLoading && visibleTrips.length === 0 ? (
+          <p className="loading-state">{t('loadingData')}</p>
+        ) : visibleTrips.length === 0 ? (
+          <p className="empty-state">{t('noTripsYet')}</p>
+        ) : (
+          <div className="item-list">
+            {visibleTrips.map((trip) => (
+              <div key={trip.id} className="item-card compact">
+                <div className="item-top">
+                  <div>
+                    <strong>
+                      Trip #{trip.id} · {trip.origin_name} &rarr; {trip.dest_name}
+                    </strong>
+                    <div className="muted driver-meta-row">
+                      <span>
+                        {trip.vehicle_type} · {trip.driver_name} · {t('departsLabel')}{' '}
+                        {formatShortDateTime(trip.departure_time)}
                       </span>
-                    )}
+                      {trip.driver_is_verified && (
+                        <span className="badge badge-green">
+                          {t('verifiedDriverBadge')}
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {trip.is_return_trip && (
+                    <span className="badge badge-teal">{t('returnTripBadge')}</span>
+                  )}
                 </div>
-                {trip.is_return_trip && (
-                  <span className="badge badge-teal">{t('returnTripBadge')}</span>
-                )}
+                <div className="meta-grid">
+                  <span>
+                    {t('remainingLabel')}:{' '}
+                    <strong>{formatMetric(trip.free_weight_kg)} kg</strong> /{' '}
+                    <strong>{formatMetric(trip.free_volume_m3)} m³</strong>
+                  </span>
+                  <span>
+                    {t('baseCostLabel')}: Rs. {trip.base_trip_cost}
+                  </span>
+                </div>
               </div>
-              <div className="meta-grid">
-                <span>
-                  {t('remainingLabel')}:{' '}
-                  <strong>{formatMetric(trip.free_weight_kg)} kg</strong> /{' '}
-                  <strong>{formatMetric(trip.free_volume_m3)} m³</strong>
-                </span>
-                <span>
-                  {t('baseCostLabel')}: ₹{trip.base_trip_cost}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
